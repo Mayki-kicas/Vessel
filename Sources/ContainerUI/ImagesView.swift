@@ -4,6 +4,7 @@ struct ImagesView: View {
     @Environment(AppModel.self) private var model
     @State private var pullReference = ""
     @State private var isPulling = false
+    @State private var showingBuild = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -11,22 +12,29 @@ struct ImagesView: View {
             Divider()
             List {
                 if model.images.isEmpty {
-                    Text("Aucune image.").foregroundStyle(.secondary)
+                    Text(model.t("Aucune image.")).foregroundStyle(.secondary)
                 }
                 ForEach(model.images) { image in
                     ImageRow(image: image)
                 }
             }
         }
-        .navigationTitle("Images")
+        .navigationTitle(model.t("Images"))
         .toolbar {
+            ToolbarItem {
+                Button { showingBuild = true } label: {
+                    Image(systemName: "hammer")
+                }
+                .help(model.t("Construire une image"))
+            }
             ToolbarItem {
                 Button { Task { await model.refresh() } } label: {
                     Image(systemName: "arrow.clockwise")
                 }
-                .help("Rafraîchir")
+                .help(model.t("Rafraîchir"))
             }
         }
+        .sheet(isPresented: $showingBuild) { BuildImageSheet() }
     }
 
     private var pullBar: some View {
@@ -38,7 +46,7 @@ struct ImagesView: View {
                 pull()
             } label: {
                 if isPulling { ProgressView().controlSize(.small) }
-                else { Label("Pull", systemImage: "arrow.down.circle") }
+                else { Label(model.t("Pull"), systemImage: "arrow.down.circle") }
             }
             .disabled(pullReference.trimmingCharacters(in: .whitespaces).isEmpty || isPulling)
         }
@@ -83,14 +91,14 @@ struct ImageRow: View {
             } label: {
                 Image(systemName: "trash")
             }
-            .help("Supprimer l'image")
+            .help(model.t("Supprimer l'image"))
         }
         .padding(.vertical, 3)
         .contextMenu {
             Button(role: .destructive) {
                 Task { await model.deleteImage(image) }
             } label: {
-                Label("Supprimer", systemImage: "trash")
+                Label(model.t("Supprimer"), systemImage: "trash")
             }
         }
     }

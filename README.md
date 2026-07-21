@@ -1,61 +1,112 @@
-# ContainerUI
+# Vessel
 
-Une interface graphique native macOS (SwiftUI) pour [`container`](https://github.com/apple/container),
-l'outil open-source d'Apple qui exécute des conteneurs Linux sur Apple Silicon — dans l'esprit
-d'OrbStack pour Docker.
+A native macOS (SwiftUI) GUI for [`container`](https://github.com/apple/container),
+Apple's open-source tool that runs Linux containers on Apple Silicon — in the
+spirit of OrbStack for Docker.
 
-## Prérequis
+## Requirements
 
-- Mac Apple Silicon, **macOS 26+**
+- Apple Silicon Mac, **macOS 26+**
 - Xcode 26+
-- La CLI [`container`](https://github.com/apple/container) installée
-  (l'app fonctionne sans, mais affiche « CLI introuvable » et n'a rien à piloter)
+- The [`container`](https://github.com/apple/container) CLI installed
+  (the app runs without it, but shows "CLI not found" and has nothing to drive)
 
-## Lancer
+## Running
+
+Development:
 
 ```bash
 swift build
 swift run ContainerUI
 ```
 
+As a real `.app` (Dock icon, menus, menu bar):
+
+```bash
+./scripts/bundle.sh --open   # → build/Vessel.app
+```
+
 ## Architecture
 
-L'app pilote `container` par **shell-out** sur la CLI avec `--format json`. La CLI parle
-elle-même à son `container-apiserver` via XPC : on reste donc au-dessus d'un contrat stable
-(la sortie JSON) plutôt que de dépendre d'APIs internes.
+Vessel drives `container` by **shelling out** to the CLI with `--format json`. The
+CLI itself talks to its `container-apiserver` over XPC, so we sit on top of a
+stable contract (the JSON output) rather than depending on internal APIs.
 
-| Couche | Fichier | Rôle |
+| Layer | File | Role |
 |---|---|---|
-| Service | `ContainerCLI.swift` | Exécute la CLI, parse le JSON, streame les logs (`actor`) |
-| Modèles | `Models.swift` | `ContainerInfo`, `ImageInfo`, `ContainerStats` (parsing tolérant) |
-| État | `AppModel.swift` | `@Observable`, rafraîchissement auto toutes les 3 s, actions |
-| Vues | `*View.swift` | `NavigationSplitView` : sidebar, liste, détail + logs, images |
+| Service | `ContainerCLI.swift` | Runs the CLI, parses JSON, streams logs (`actor`) |
+| Models | `Models.swift` | `ContainerInfo`, `ImageInfo`, `ContainerStats`, … (tolerant parsing) |
+| State | `AppModel.swift` | `@Observable`, auto-refresh every 3s, actions |
+| Views | `*View.swift` | `NavigationSplitView`: sidebar, list, detail + logs, images, … |
 
-### Commandes CLI encapsulées
+### Wrapped CLI commands
 
-| Fonction | Commande |
+| Purpose | Command |
 |---|---|
-| Lister | `container list --all --format json` |
-| Démarrer / Arrêter | `container start <id>` / `container stop <id>` |
-| Supprimer | `container delete [--force] <id>` |
-| Logs (stream) | `container logs --follow <id>` |
+| List | `container list --all --format json` |
+| Start / Stop | `container start <id>` / `container stop <id>` |
+| Delete | `container delete [--force] <id>` |
+| Create | `container run --detach …` |
+| Shell | `container exec -it <id> sh` (in Terminal.app) |
+| Logs (stream) | `container logs --follow [--boot] <id>` |
 | Stats | `container stats --format json --no-stream <id>` |
 | Images | `container image list --format json` |
 | Pull / Delete image | `container image pull <ref>` / `container image delete <ref>` |
-| Statut système | `container system status` |
+| Build | `container build --tag <t> --file <f> <context>` |
+| Networks | `container network list/create/delete/inspect` |
+| Volumes | `container volume list/create/delete/prune` |
+| Registry | `container registry login/logout/list` |
+| System status | `container system status` |
 
-## Fonctionnalités (MVP)
+## Features
 
-- [x] Liste des conteneurs avec statut, image et IP (rafraîchissement auto)
-- [x] Actions start / stop / delete
-- [x] Logs en temps réel (streaming, auto-scroll)
-- [x] Gestion des images (liste, pull, delete)
+### Containers
+- [x] List with status, image and IP (auto-refresh every 3s)
+- [x] **Create** (full sheet: image, name, ports, volumes, env, CPUs, memory, network, `--rm`)
+- [x] Start / stop / delete actions
+- [x] **Shell** into a container (opens Terminal.app on `container exec -it … sh`)
+- [x] Details via `container inspect`: host, networks, ports, volumes, env, command
+- [x] **Clickable published ports** → open `http://localhost:<port>` in the browser
+- [x] Real-time logs (streaming, auto-scroll) + **boot logs** toggle (`--boot`)
+- [x] Live CPU/memory stat charts (polling `--no-stream`)
 
-## Pistes suivantes
+### Images / Networks / Volumes
+- [x] Images: list, pull, delete, **build** from a Dockerfile (live output)
+- [x] Networks: list, create (subnet/internal), delete, detailed inspect
+- [x] Volumes: list, create (size), delete, prune + disk summary
 
-- Détails avancés (ports, volumes, variables d'env) via `container inspect`
-- Graphiques de stats CPU/mémoire en direct (`container stats` streaming)
-- Gestion des réseaux (`container network`)
-- Menu bar / statut global, icône dans la barre des menus
-- Packaging en `.app` signé (bundle Xcode ou `swift build` + `Info.plist`)
-- Option XPC direct via les libs Swift de `container` pour plus de réactivité
+### System & quality of life
+- [x] **Settings**: default registry (`config.toml` + restart) and registry login/logout
+- [x] **FR / EN language** switchable live (Settings → Language)
+- [x] Enriched **MenuBarExtra** (running/total counters) + state-change **notifications**
+- [x] Signed (ad-hoc) `.app` packaging + generated `.icns` icon + distributable **DMG**
+
+## Localization
+
+French is the base language: the French strings act as keys, translated to
+English in [Localization.swift](Sources/ContainerUI/Localization.swift). Switching
+is instant (no restart). Source code comments are in French.
+
+## Scripts
+
+| Script | Role |
+|---|---|
+| `scripts/bundle.sh` | Builds `Vessel.app` (icon + ad-hoc signing) |
+| `scripts/make_icon.swift` | Generates `AppIcon.icns` via AppKit (no dependency) |
+| `scripts/dmg.sh` | Produces a distributable DMG (+ notarization instructions) |
+
+## Known limitations
+
+- Streaming `container stats` only emits a single snapshot outside a TTY → we **poll** `--no-stream`.
+- `container system df` / `system logs` are **plugins not installed** here → not exposed
+  (disk usage is estimated app-side; boot logs replace the diagnostic).
+
+## Roadmap
+
+- Real notarization (requires an Apple Developer ID)
+- Refined app icon / theming
+- Direct XPC via `container`'s Swift libraries for lower latency
+
+## License
+
+[MIT](LICENSE) © 2026 Kicas

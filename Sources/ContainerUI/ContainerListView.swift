@@ -2,13 +2,14 @@ import SwiftUI
 
 struct ContainerListView: View {
     @Environment(AppModel.self) private var model
+    @State private var showingCreate = false
 
     var body: some View {
         @Bindable var model = model
 
         List(selection: $model.selectedContainerID) {
             if model.containers.isEmpty {
-                Text("Aucun conteneur.")
+                Text(model.t("Aucun conteneur."))
                     .foregroundStyle(.secondary)
             }
             ForEach(model.containers) { container in
@@ -16,17 +17,28 @@ struct ContainerListView: View {
                     .tag(container.id)
             }
         }
-        .navigationTitle("Conteneurs")
+        .navigationTitle(model.t("Conteneurs"))
         .navigationSplitViewColumnWidth(min: 280, ideal: 340)
         .toolbar {
+            ToolbarItem {
+                Button {
+                    showingCreate = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .help(model.t("Nouveau conteneur"))
+            }
             ToolbarItem {
                 Button {
                     Task { await model.refresh() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
-                .help("Rafraîchir")
+                .help(model.t("Rafraîchir"))
             }
+        }
+        .sheet(isPresented: $showingCreate) {
+            CreateContainerSheet()
         }
     }
 }
@@ -66,19 +78,23 @@ struct ContainerRow: View {
 
     @ViewBuilder private var actions: some View {
         if container.isRunning {
+            Button { model.openShell(for: container) } label: {
+                Image(systemName: "terminal")
+            }
+            .help(model.t("Ouvrir un shell"))
             Button { Task { await model.stop(container) } } label: {
                 Image(systemName: "stop.fill")
             }
-            .help("Arrêter")
+            .help(model.t("Arrêter"))
         } else {
             Button { Task { await model.start(container) } } label: {
                 Image(systemName: "play.fill")
             }
-            .help("Démarrer")
+            .help(model.t("Démarrer"))
         }
         Button(role: .destructive) { Task { await model.delete(container) } } label: {
             Image(systemName: "trash")
         }
-        .help("Supprimer")
+        .help(model.t("Supprimer"))
     }
 }

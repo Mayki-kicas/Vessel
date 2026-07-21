@@ -9,7 +9,7 @@ struct ContentView: View {
 
         NavigationSplitView {
             List(Category.allCases, selection: $category) { item in
-                Label(item.label, systemImage: item.symbol)
+                Label(model.t(item.label), systemImage: item.symbol)
                     .tag(item)
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
@@ -18,18 +18,27 @@ struct ContentView: View {
             switch category ?? .containers {
             case .containers: ContainerListView()
             case .images: ImagesView()
+            case .networks: NetworksView()
+            case .volumes: VolumesView()
+            case .settings: SettingsView()
             }
         } detail: {
             if category == .images {
-                PlaceholderView(text: "Sélectionnez « Images » pour gérer vos images OCI.")
+                PlaceholderView(text: model.t("Sélectionnez « Images » pour gérer vos images OCI."))
+            } else if category == .networks {
+                PlaceholderView(text: model.t("Sélectionnez « Réseaux » pour gérer vos réseaux."))
+            } else if category == .volumes {
+                PlaceholderView(text: model.t("Sélectionnez « Volumes » pour gérer le stockage persistant."))
+            } else if category == .settings {
+                PlaceholderView(text: model.t("Réglages du registre et des connexions."))
             } else if let container = model.selectedContainer {
                 ContainerDetailView(container: container)
             } else {
-                PlaceholderView(text: "Sélectionnez un conteneur pour voir ses détails et logs.")
+                PlaceholderView(text: model.t("Sélectionnez un conteneur pour voir ses détails et logs."))
             }
         }
         .alert(
-            "Erreur",
+            model.t("Erreur"),
             isPresented: Binding(
                 get: { model.lastError != nil },
                 set: { if !$0 { model.lastError = nil } }
@@ -50,20 +59,20 @@ struct SystemFooter: View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
             if !model.cliInstalled {
-                Label("CLI `container` introuvable", systemImage: "exclamationmark.triangle.fill")
+                Label(model.t("CLI `container` introuvable"), systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .font(.caption)
             } else if model.systemRunning {
-                Label("Services actifs", systemImage: "circle.fill")
+                Label(model.t("Services actifs"), systemImage: "circle.fill")
                     .foregroundStyle(.green)
                     .font(.caption)
             } else {
                 HStack {
-                    Label("Services arrêtés", systemImage: "circle.fill")
+                    Label(model.t("Services arrêtés"), systemImage: "circle.fill")
                         .foregroundStyle(.secondary)
                         .font(.caption)
                     Spacer()
-                    Button("Démarrer") { Task { await model.startSystem() } }
+                    Button(model.t("Démarrer")) { Task { await model.startSystem() } }
                         .controlSize(.small)
                 }
             }
@@ -76,10 +85,11 @@ struct SystemFooter: View {
 // MARK: - Placeholder
 
 struct PlaceholderView: View {
+    @Environment(AppModel.self) private var model
     let text: String
     var body: some View {
         ContentUnavailableView {
-            Label("Rien à afficher", systemImage: "shippingbox")
+            Label(model.t("Rien à afficher"), systemImage: "shippingbox")
         } description: {
             Text(text)
         }

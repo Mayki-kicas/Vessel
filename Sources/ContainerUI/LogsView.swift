@@ -6,13 +6,18 @@ struct LogsView: View {
 
     @State private var lines: [LogLine] = []
     @State private var autoScroll = true
+    @State private var bootLogs = false
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Logs").font(.headline)
+                Text(model.t("Logs")).font(.headline)
+                Toggle(model.t("Boot"), isOn: $bootLogs)
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .help(model.t("Afficher les logs de démarrage (--boot)"))
                 Spacer()
-                Toggle("Défilement auto", isOn: $autoScroll)
+                Toggle(model.t("Défilement auto"), isOn: $autoScroll)
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                 Button {
@@ -20,7 +25,7 @@ struct LogsView: View {
                 } label: {
                     Image(systemName: "clear")
                 }
-                .help("Effacer")
+                .help(model.t("Effacer"))
             }
             .padding(.horizontal).padding(.vertical, 8)
 
@@ -48,9 +53,9 @@ struct LogsView: View {
                 }
             }
         }
-        .task(id: container.id) {
+        .task(id: "\(container.id)-\(bootLogs)") {
             lines.removeAll()
-            for await chunk in model.logStream(for: container) {
+            for await chunk in model.logStream(for: container, boot: bootLogs) {
                 lines.append(LogLine(text: chunk))
                 if lines.count > 5000 {
                     lines.removeFirst(lines.count - 5000)
